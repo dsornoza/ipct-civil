@@ -271,6 +271,20 @@ export async function listarPorAnio(sb, anio) {
     return conArchivosDelTitular(sb, data.map(armar));
 }
 
+// Miembros de la Comisión por período (todas las versiones, de la más reciente a la más antigua).
+export async function cargarComisionPeriodos(sb) {
+    const { data, error } = await sb.from("comision_periodos")
+        .select("id, periodo, miembros, definido_por, definido_en, motivo").order("id", { ascending: false });
+    lanzar(error);
+    return data || [];
+}
+
+// Define los miembros (con cargo) de un período; cada cambio guarda una versión nueva en el historial.
+export async function fijarComision(sb, periodo, miembros, motivo) {
+    const { error } = await sb.rpc("fijar_comision", { p_periodo: periodo, p_miembros: miembros, p_motivo: (motivo || "").trim() || null });
+    lanzar(error);
+}
+
 // La responsable o el administrador corrigen los datos de una evidencia pendiente u observada.
 // La base de datos registra cada cambio en el historial.
 export async function corregirEvidencia(sb, evidenciaId, datos, motivo) {

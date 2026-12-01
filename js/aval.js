@@ -32,27 +32,21 @@ export function llevaAval(e) {
 const sinTildes = t => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "");
 const mayusSeguro = t => sinTildes(t).toUpperCase().replace(/[^A-Z0-9]+/g, "-").replace(/^-|-$/g, "");
 
-/* Firmantes propuestos: los miembros de la Comisión salvo los que son autores o coautores de la obra.
-   miembros: ids de usuario guardados en el ajuste «comision_miembros»; autores: ids de los autores de la obra. */
+/* Firmantes propuestos: los miembros de la Comisión del período salvo los que son autores o coautores de la obra.
+   miembros: [{usuario_id, nombre, cargo}] (o ids sueltos); autores: ids de los autores de la obra.
+   Cada firmante lleva «cargoMiembro» ("responsable" o "revisor"). */
 export function firmantesPropuestos(miembros, autores, usuarios) {
     const porId = new Map(usuarios.map(u => [u.id, u]));
     const propuestos = [], excluidos = [];
-    for (const id of miembros) {
+    for (const m of miembros) {
+        const id = typeof m === "string" ? m : m.usuario_id;
         const u = porId.get(id);
         if (!u || u.activo === false) continue;
-        (autores.includes(id) ? excluidos : propuestos).push(u);
+        const firmante = { ...u, cargoMiembro: typeof m === "string" ? undefined : m.cargo };
+        (autores.includes(id) ? excluidos : propuestos).push(firmante);
     }
     return { propuestos, excluidos };
 }
-
-export function leerMiembros(valor) {
-    try {
-        const v = JSON.parse(valor || "[]");
-        return Array.isArray(v) ? v.filter(x => typeof x === "string") : [];
-    } catch { return []; }
-}
-
-export const claveMiembros = periodo => `comision_miembros_${periodo}`;
 
 /* Período académico ordinario de una fecha: «PI-AAAA» = abril–septiembre de AAAA; «PII-AAAA» = octubre de AAAA a marzo
    del año siguiente (p. ej. PII-2026 va de octubre de 2026 a marzo de 2027). */
@@ -66,23 +60,6 @@ export function periodoDe(fecha) {
 export function etiquetaPeriodo(periodo) {
     const y = Number(periodo.split("-")[1]);
     return periodo.startsWith("PII-") ? `${periodo} (octubre ${y} – marzo ${y + 1})` : `${periodo} (abril–septiembre ${y})`;
-}
-
-const ordenPeriodo = p => Number(p.split("-")[1]) * 2 + (p.startsWith("PII-") ? 1 : 0);
-
-/* Miembros de la Comisión de un período. ajustes: filas {clave, valor} de «comision_miembros…».
-   Si el período no tiene lista propia, rige la del período anterior más reciente (y, por último, la lista general antigua). */
-export function miembrosDelPeriodo(ajustes, periodo) {
-    const porPeriodo = new Map();
-    for (const a of ajustes || []) {
-        const m = /^comision_miembros_(PII?-\d{4})$/.exec(a.clave || "");
-        if (m) porPeriodo.set(m[1], leerMiembros(a.valor));
-    }
-    if (porPeriodo.has(periodo)) return porPeriodo.get(periodo);
-    const previos = [...porPeriodo.keys()].filter(p => ordenPeriodo(p) < ordenPeriodo(periodo)).sort((x, y) => ordenPeriodo(y) - ordenPeriodo(x));
-    if (previos.length) return porPeriodo.get(previos[0]);
-    const general = (ajustes || []).find(a => a.clave === "comision_miembros");
-    return general ? leerMiembros(general.valor) : [];
 }
 
 /* Datos del aval a partir de la evidencia titular y su grupo de coautoría.

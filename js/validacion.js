@@ -7,11 +7,13 @@ import { el, aviso, llenarAnios, fechaCorta, fechaHora, campoFormulario } from "
 import { ESTADOS, ROLES_LECTURA, ROLES_VALIDA, resumenEvidencia, enlaceDe, mensajeError, archivosDe, camposVisibles,
          tiposReclasificables, agruparCoautorias, textoPeriodo, validarAdjunto, normalizarDatos, DOI_VALIDO }
     from "./catalogo.js";
-import { llevaAval, firmantesPropuestos, miembrosDelPeriodo, periodoDe, etiquetaPeriodo, claveMiembros, datosAval, generarAval, CARGO_REVISOR, CARGO_RESPONSABLE } from "./aval.js";
+import { llevaAval, firmantesPropuestos, periodoDe, etiquetaPeriodo, datosAval, generarAval, CARGO_REVISOR, CARGO_RESPONSABLE } from "./aval.js";
+import { miembrosVigentes, validarMiembros, avisoDeMiembros } from "./comision.js";
+import { pintarEditor, leerEditor } from "./comision_editor.js";
 import { filaCoautor } from "./formulario.js";
 import { cargarUsuarios, listarPorAnio, historialDe, evidenciasConMismaHuella, resolverEvidencia, cargarAnioInicio, urlFirmada,
          cargarCatalogo, cargarCoautorias, subirAdjunto, quitarAdjunto, estadoPeriodo, fijarPeriodo, corregirEvidencia,
-         buscarDocentes, gestionarAutoria }
+         buscarDocentes, gestionarAutoria, cargarComisionPeriodos, fijarComision }
     from "./evidencias.js";
 
 const CFG = window.IPCT_CONFIG;
@@ -26,7 +28,7 @@ let catalogo = [], tiposPorId = {};
 let grupos = {};                     // coautorías del año, por grupo
 let periodo = { abierto: true };
 let usuariosLista = [];              // usuarios activos (para los firmantes del aval)
-let ajustesMiembros = [];            // filas de «ajustes» con los miembros de la Comisión de cada año
+let comisionFilas = [];              // versiones guardadas de los miembros de la Comisión (todos los períodos)
 let firmantesAval = [];              // firmantes elegidos para el aval en pantalla
 
 // ---------- lista ----------
@@ -644,21 +646,24 @@ function pintarFirmantesYMiembros(e) {
     periodoAval = periodoDe(fechaDelAval());
     const etiqueta = etiquetaPeriodo(periodoAval);
     const autores = autoresDe(e).map(m => m.docente_id);
-    const miembrosComision = miembrosDelPeriodo(ajustesMiembros, periodoAval);
+    const vigentes = miembrosVigentes(comisionFilas, periodoAval);
+    const miembrosComision = vigentes.miembros;
     const { propuestos, excluidos } = firmantesPropuestos(miembrosComision, autores, usuariosLista);
-    firmantesAval = propuestos.map(u => ({ id: u.id, nombre: u.nombre, cargo: u.rol === "responsable_ipct" ? CARGO_RESPONSABLE : CARGO_REVISOR }));
+    firmantesAval = propuestos.map(u => ({ id: u.id, nombre: u.nombre, cargo: u.cargoMiembro === "responsable" ? CARGO_RESPONSABLE : CARGO_REVISOR }));
     pintarFirmantesAval();
+    const respExcluido = excluidos.some(u => u.cargoMiembro === "responsable");
     $("aval-excluidos").textContent = excluidos.length
-        ? `No firma${excluidos.length > 1 ? "n" : ""} por ser autor${excluidos.length > 1 ? "es" : ""} de la obra: ${excluidos.map(u => u.nombre).join(", ")}. Agregue a otro docente en su reemplazo.`
-        : (miembrosComision.length ? "" : `Aún no se definieron los miembros de la Comisión del período ${etiqueta}: defínalos abajo o agregue a quienes firman.`);
+        ? `No firma${excluidos.length > 1 ? "n" : ""} por ser autor${excluidos.length > 1 ? "es" : ""} de la obra: ${excluidos.map(u => u.nombre).join(", ")}. Agregue a otro docente en su reemplazo${respExcluido ? " y cámbiele el cargo a Responsable de la Comisión" : ""}.`
+        : (miembrosComision.length ? (vigentes.heredado ? `Se usan los miembros del período ${etiquetaPeriodo(vigentes.origen)}, porque ${etiqueta} aún no tiene lista propia.` : "")
+                                   : `Aún no se definieron los miembros de la Comisión del período ${etiqueta}: defínalos abajo o agregue a quienes firman.`);
     $("aval-otro").replaceChildren(el("option", { value: "" }, "Agregar a otro docente…"),
         ...usuariosLista.filter(u => !autores.includes(u.id)).map(u => el("option", { value: u.id }, u.nombre)));
     // La responsable del IPCT y el administrador definen los miembros de cada período.
     $("aval-miembros").hidden = !puedeValidar;
     $("aval-resumen-miembros").textContent = `Miembros de la Comisión · período ${etiqueta}`;
     if (puedeValidar) {
-        $("aval-lista-miembros").replaceChildren(...usuariosLista.map(u => el("li", {}, el("label", {},
-            Object.assign(el("input", { type: "checkbox", value: u.id }), { checked: miembrosComision.includes(u.id) }), el("span", {}, " " + u.nombre)))));
+        pintarEditor($("aval-lista-miembros"), usuariosLista, miembrosComision);
+        $("aval-aviso-miembros").textContent = avisoDeMiembros(miembrosComision);
     }
 }
 
@@ -708,11 +713,12 @@ async function subirAvalFirmado() {
 
 async function guardarMiembros() {
     const e = seleccionada;
-    const ids = [...document.querySelectorAll("#aval-lista-miembros input:checked")].map(i => i.value);
+    const lista = leerEditor($("aval-lista-miembros"));
+    const error = validarMiembros(lista);
+    if (error) return aviso("mensaje-aval", error);
     try {
-        const { error } = await sb.rpc("fijar_miembros_comision", { p_periodo: periodoAval, p_ids: ids });
-        if (error) throw error;
-        ajustesMiembros = [...ajustesMiembros.filter(a => a.clave !== claveMiembros(periodoAval)), { clave: claveMiembros(periodoAval), valor: JSON.stringify(ids) }];
+        await fijarComision(sb, periodoAval, lista, "");
+        comisionFilas = await cargarComisionPeriodos(sb);
         pintarFirmantesYMiembros(e);
         aviso("mensaje-aval", `Miembros de la Comisión del período ${etiquetaPeriodo(periodoAval)} guardados.`, "ok");
     } catch (err) {
@@ -770,10 +776,7 @@ async function iniciar() {
         tiposPorId = Object.fromEntries(catalogo.map(t => [t.id, t]));
         const usuarios = await cargarUsuarios(sb);
         usuariosLista = usuarios.filter(u => u.activo);
-        try {
-            const { data } = await sb.from("ajustes").select("clave, valor").like("clave", "comision_miembros%");
-            ajustesMiembros = data || [];
-        } catch { ajustesMiembros = []; }
+        try { comisionFilas = await cargarComisionPeriodos(sb); } catch { comisionFilas = []; }
         nombres = Object.fromEntries(usuarios.map(u => [u.id, u.nombre]));
         const desde = await cargarAnioInicio(sb, anioActual);
         // Se puede elegir hasta el año siguiente para habilitar su carga con anticipación.

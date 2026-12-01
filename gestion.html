@@ -40,13 +40,50 @@
         <p id="sin-permiso" class="aviso aviso-error" hidden>Su rol no permite ver esta sección.</p>
 
         <div id="contenido" hidden>
-            <section class="seccion" aria-labelledby="t-personas">
-                <div class="fila-botones" style="justify-content:space-between;margin-bottom:var(--space-3)">
-                    <h2 id="t-personas" style="margin:0">Personas</h2>
-                    <div class="fila-botones">
-                        <input id="f-texto" class="campo" type="search" placeholder="Buscar por nombre, correo o cédula" aria-label="Buscar" style="width:280px">
-                        <button id="btn-nueva" class="boton boton-primario boton-chico" type="button">Agregar persona</button>
+            <section id="comision" class="tarjeta seccion" aria-labelledby="t-comision">
+                <h2 id="t-comision">Comisión de Investigación</h2>
+                <p class="nota">Miembros que firman los avales en cada período académico ordinario (PI: abril–septiembre; PII: octubre–marzo). Hay exactamente un Responsable de la Comisión; los demás son revisores. Cada cambio guarda una versión nueva y el historial queda registrado. Esta lista es la misma que se puede cambiar desde el aval.</p>
+                <div class="fila-botones">
+                    <label class="etiqueta-campo" for="c-periodo" style="margin:0">Período</label>
+                    <select id="c-periodo" class="campo" style="width:auto"></select>
+                    <button id="btn-c-editar" class="boton boton-primario boton-chico" type="button">Definir o cambiar los miembros</button>
+                </div>
+                <p id="c-origen" class="nota"></p>
+                <div class="tabla-envoltura">
+                    <table class="tabla">
+                        <thead><tr><th>Miembro</th><th>Cargo</th></tr></thead>
+                        <tbody id="c-filas"></tbody>
+                    </table>
+                </div>
+                <p id="c-vacio" class="nota" hidden>Este período aún no tiene miembros definidos.</p>
+                <div id="c-panel" hidden style="margin-top:var(--space-4)">
+                    <h3 style="font-size:16px">Miembros del período <span id="c-etiqueta"></span></h3>
+                    <input id="c-buscar" class="campo" type="search" placeholder="Buscar persona" aria-label="Buscar persona" style="max-width:320px">
+                    <div id="c-editor" class="lista-miembros"></div>
+                    <p id="c-aviso" class="nota"></p>
+                    <label class="etiqueta-campo" for="c-motivo">Motivo del cambio (opcional)</label>
+                    <input id="c-motivo" class="campo" type="text" placeholder="Por ejemplo: inicio del período, cambio de revisor">
+                    <div class="fila-botones" style="margin-top:var(--space-3)">
+                        <button id="btn-c-guardar" class="boton boton-primario" type="button">Guardar miembros</button>
+                        <button id="btn-c-cancelar" class="boton boton-secundario" type="button">Cancelar</button>
                     </div>
+                </div>
+                <p id="mensaje-comision" role="alert" hidden></p>
+                <h3 style="font-size:16px;margin-top:var(--space-4)">Historial del período</h3>
+                <div class="tabla-envoltura">
+                    <table class="tabla">
+                        <thead><tr><th>Fecha</th><th>Definido por</th><th>Miembros</th><th>Motivo</th></tr></thead>
+                        <tbody id="c-historial"></tbody>
+                    </table>
+                </div>
+                <p id="c-sin-historial" class="nota" hidden>Aún no hay versiones guardadas para este período.</p>
+            </section>
+
+            <section class="seccion" aria-labelledby="t-personas">
+                <h2 id="t-personas">Personas</h2>
+                <div class="fila-botones" style="justify-content:flex-end;margin-bottom:var(--space-3)">
+                    <input id="f-texto" class="campo" type="search" placeholder="Buscar por nombre, correo o cédula" aria-label="Buscar" style="width:280px">
+                    <button id="btn-nueva" class="boton boton-primario boton-chico" type="button">Agregar persona</button>
                 </div>
                 <p id="mensaje-personas" role="alert" hidden></p>
                 <div class="tabla-envoltura">
@@ -77,7 +114,7 @@
                 <p id="vacio-anios" class="nota" hidden>Primero habilite un año en Validación.</p>
             </section>
 
-            <section id="formulario" class="tarjeta seccion" aria-labelledby="t-form" hidden>
+            <section id="formulario" class="tarjeta seccion" aria-labelledby="t-form" data-fijo hidden>
                 <h2 id="t-form"></h2>
                 <form id="form-persona" novalidate>
                     <div class="rejilla rejilla-2">

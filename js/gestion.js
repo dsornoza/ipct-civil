@@ -3,9 +3,12 @@
    los permisos reales están en la base de datos. */
 import { sb } from "./cliente.js";
 import { iniciarPagina } from "./comun.js";
-import { el, aviso, descargarTexto } from "./ui.js";
+import { el, aviso, descargarTexto, fechaHora, hacerPlegables, resumenDeSeccion } from "./ui.js";
 import { ROLES_VALIDA, mensajeError } from "./catalogo.js";
-import { cargarUsuariosCompleto } from "./evidencias.js";
+import { cargarUsuariosCompleto, cargarComisionPeriodos, fijarComision } from "./evidencias.js";
+import { miembrosVigentes, versionesDe, periodosRegistrados, validarMiembros, avisoDeMiembros, resumenMiembros, periodoSiguiente, ordenPeriodo, CARGOS } from "./comision.js";
+import { pintarEditor, leerEditor, filtrarEditor } from "./comision_editor.js";
+import { periodoDe, etiquetaPeriodo } from "./aval.js";
 import { ETIQUETAS_ROL, rolesAsignables, puedeGestionar, validarUsuario, normalizarCorreo, parsearTabla, planImportacion,
          guardarUsuario, aplicarImportacion, usoAlmacenamiento, exportarRespaldo, textoTamano, mensajeUsuario,
          filasPlantilla, INSTRUCCIONES_PLANTILLA, evaluables, cargarAniosHabilitados, cargarParticipantes, aniosPorUsuario,
@@ -19,6 +22,73 @@ const $ = id => document.getElementById(id);
 const CFG = window.IPCT_CONFIG;
 let perfil, usuarios = [], dominio = "", editando = null, plan = null;
 let aniosHab = [], participantes = [];   // años habilitados y filas (usuario, año)
+let comisionFilas = [];                  // versiones de los miembros de la Comisión (todos los períodos)
+
+// ---------- Comisión de Investigación: miembros por período, con historial ----------
+const nombreDe = id => (usuarios.find(u => u.id === id) || {}).nombre || "—";
+
+function periodosParaElegir() {
+    const hoy = periodoDe(new Date());
+    return [...new Set([periodoSiguiente(hoy), hoy, ...periodosRegistrados(comisionFilas)])].sort((a, b) => ordenPeriodo(b) - ordenPeriodo(a));
+}
+
+function pintarComision() {
+    const sel = $("c-periodo");
+    const previo = sel.value;
+    const periodos = periodosParaElegir();
+    sel.replaceChildren(...periodos.map(p => el("option", { value: p }, etiquetaPeriodo(p))));
+    sel.value = periodos.includes(previo) ? previo : periodoDe(new Date());
+    const periodo = sel.value;
+    const vig = miembrosVigentes(comisionFilas, periodo);
+    const miembros = [...vig.miembros].sort((a, b) => (a.cargo === "revisor") - (b.cargo === "revisor") || a.nombre.localeCompare(b.nombre, "es"));
+    $("c-filas").replaceChildren(...miembros.map(m => el("tr", {}, el("td", {}, m.nombre), el("td", {}, CARGOS[m.cargo] || m.cargo))));
+    $("c-vacio").hidden = miembros.length > 0;
+    $("c-origen").textContent = !vig.version ? ""
+        : vig.heredado ? `Este período aún no tiene lista propia: rige la del período ${etiquetaPeriodo(vig.origen)}. Al guardar una lista, empieza a regir la nueva.`
+                       : `Versión vigente definida el ${fechaHora(vig.version.definido_en)}${vig.version.definido_por ? " por " + nombreDe(vig.version.definido_por) : ""}.`;
+    const hist = versionesDe(comisionFilas, periodo);
+    $("c-historial").replaceChildren(...hist.map(v => el("tr", {},
+        el("td", {}, fechaHora(v.definido_en)), el("td", {}, v.definido_por ? nombreDe(v.definido_por) : "—"),
+        el("td", {}, resumenMiembros(v.miembros)), el("td", {}, v.motivo || ""))));
+    $("c-sin-historial").hidden = hist.length > 0;
+    const resp = miembros.find(m => m.cargo === "responsable");
+    resumenDeSeccion("comision", `${periodo}${resp ? " · responsable: " + resp.nombre : " · sin miembros definidos"}`);
+    if (miembros.length && !resp) aviso("mensaje-comision", "Falta definir quién es el Responsable de la Comisión de este período.");
+    else if (!$("c-panel").hidden) return;
+    else aviso("mensaje-comision", "");
+}
+
+function abrirEditorComision() {
+    const periodo = $("c-periodo").value;
+    const vig = miembrosVigentes(comisionFilas, periodo);
+    $("c-etiqueta").textContent = etiquetaPeriodo(periodo);
+    pintarEditor($("c-editor"), usuarios.filter(u => u.activo), vig.miembros);
+    $("c-buscar").value = "";
+    $("c-motivo").value = "";
+    $("c-aviso").textContent = avisoDeMiembros(vig.miembros);
+    $("c-panel").hidden = false;
+    aviso("mensaje-comision", "");
+}
+
+async function guardarComision() {
+    const periodo = $("c-periodo").value;
+    const lista = leerEditor($("c-editor"));
+    const error = validarMiembros(lista);
+    if (error) return aviso("mensaje-comision", error);
+    $("btn-c-guardar").disabled = true;
+    aviso("mensaje-comision", "Guardando…", "ok");
+    try {
+        await fijarComision(sb, periodo, lista, $("c-motivo").value);
+        comisionFilas = await cargarComisionPeriodos(sb);
+        $("c-panel").hidden = true;
+        pintarComision();
+        aviso("mensaje-comision", `Miembros del período ${etiquetaPeriodo(periodo)} guardados. Quedó una versión nueva en el historial.`, "ok");
+    } catch (e) {
+        aviso("mensaje-comision", mensajeError(e));
+    } finally {
+        $("btn-c-guardar").disabled = false;
+    }
+}
 
 // ---------- lista ----------
 function filtradas() {
@@ -28,6 +98,7 @@ function filtradas() {
 
 function pintarLista() {
     const lista = filtradas();
+    resumenDeSeccion("t-personas", `${usuarios.length} registradas${lista.length !== usuarios.length ? ` (${lista.length} con el filtro)` : ""}`);
     $("filas").replaceChildren(...lista.map(u => {
         const accion = puedeGestionar(perfil, u)
             ? el("button", { class: "boton boton-secundario boton-chico", type: "button", onclick: () => abrirFormulario(u) }, "Editar")
@@ -60,6 +131,7 @@ function pintarAnios() {
     $("btn-copiar").textContent = prev ? `Copiar participantes de ${prev}` : "Copiar participantes";
     $("btn-copiar").disabled = !prev;
     $("p-conteo").textContent = `${personas.filter(u => (porUsuario[u.id] || []).includes(anio)).length} de ${personas.length} personas figuran en ${anio}.`;
+    resumenDeSeccion("t-anios", `${anio}: ${$("p-conteo").textContent.replace(" personas figuran en " + anio + ".", " participan")}`);
     $("filas-anios").replaceChildren(...personas.map(u => {
         const marca = el("input", { type: "checkbox", "aria-label": `${u.nombre} participa en ${anio}` });
         marca.checked = (porUsuario[u.id] || []).includes(anio);
@@ -102,8 +174,10 @@ async function copiar() {
 async function recargar() {
     try {
         [usuarios, aniosHab, participantes] = await Promise.all([cargarUsuariosCompleto(sb), cargarAniosHabilitados(sb), cargarParticipantes(sb)]);
+        try { comisionFilas = await cargarComisionPeriodos(sb); } catch { comisionFilas = []; }
         pintarLista();
         pintarAnios();
+        pintarComision();
         if (perfil.rol === "superadmin") await pintarArchivar();
         aviso("mensaje-personas", "");
     } catch (e) {
@@ -385,6 +459,12 @@ async function iniciar() {
     $("contenido").hidden = false;
     $("seccion-respaldo").hidden = perfil.rol !== "superadmin";
     $("seccion-archivar").hidden = perfil.rol !== "superadmin";
+    hacerPlegables($("contenido"), { pagina: "gestion", cerradas: ["t-personas", "t-anios", "t-importar"] });
+    $("c-periodo").addEventListener("change", () => { $("c-panel").hidden = true; aviso("mensaje-comision", ""); pintarComision(); });
+    $("btn-c-editar").addEventListener("click", abrirEditorComision);
+    $("btn-c-guardar").addEventListener("click", guardarComision);
+    $("btn-c-cancelar").addEventListener("click", () => { $("c-panel").hidden = true; aviso("mensaje-comision", ""); });
+    $("c-buscar").addEventListener("input", () => filtrarEditor($("c-editor"), $("c-buscar").value));
     $("a-anio").addEventListener("change", pintarResumenAnio);
     $("btn-copia").addEventListener("click", descargarCopia);
     $("btn-liberar").addEventListener("click", liberar);
