@@ -1,5 +1,5 @@
 /* Panel de validación. Lo usan la responsable del IPCT y el superadmin para
-   decidir; calidad y coordinadora lo ven en solo lectura. Los permisos reales
+   decidir; los roles de lectura (calidad, coordinadora, director, decanato y subdecanato) lo ven en solo lectura. Los permisos reales
    están en la base de datos: aquí solo se reflejan. */
 import { sb } from "./cliente.js";
 import { iniciarPagina } from "./comun.js";

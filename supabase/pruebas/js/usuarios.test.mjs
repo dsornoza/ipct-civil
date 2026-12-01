@@ -15,9 +15,12 @@ const EXISTENTES = [
 ];
 
 test("roles asignables y a quién se puede gestionar", () => {
-    assert.deepEqual(rolesAsignables(RESP), ["docente", "calidad", "coordinadora", "director_investigacion"]);
-    assert.equal(rolesAsignables(ADMIN).length, 6);
+    assert.deepEqual(rolesAsignables(RESP), ["docente", "calidad", "coordinadora", "director_investigacion", "decanato", "subdecanato"]);
+    assert.equal(rolesAsignables(ADMIN).length, 8);
     assert.equal(puedeGestionar(RESP, { rol: "director_investigacion" }), true);
+    assert.equal(puedeGestionar(RESP, { rol: "decanato" }), true);
+    assert.equal(puedeGestionar(RESP, { rol: "subdecanato" }), true);
+    assert.equal(puedeGestionar(RESP, { rol: "responsable_ipct" }), false);
     assert.deepEqual(rolesAsignables(DOC), []);
     assert.equal(puedeGestionar(RESP, { rol: "docente" }), true);
     assert.equal(puedeGestionar(RESP, { rol: "responsable_ipct" }), false);
@@ -168,6 +171,10 @@ test("cada rol tiene etiqueta y descripción para la ayuda; el Director es de so
     assert.deepEqual(Object.keys(DESCRIPCION_ROLES).sort(), Object.keys(ETIQUETAS_ROL).sort());
     assert.match(DESCRIPCION_ROLES.director_investigacion, /Solo lectura/);
     assert.equal(ETIQUETAS_ROL.director_investigacion, "Director de Investigación");
+    assert.equal(ETIQUETAS_ROL.decanato, "Decanato");
+    assert.equal(ETIQUETAS_ROL.subdecanato, "Subdecanato");
+    assert.match(DESCRIPCION_ROLES.decanato, /Solo lectura/);
+    assert.match(DESCRIPCION_ROLES.subdecanato, /Solo lectura/);
 });
 
 test("validarUsuario revisa el formato de «acceso hasta»", () => {

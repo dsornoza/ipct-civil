@@ -1,5 +1,5 @@
 /* Página «Informes»: estadísticas del programa y descargas (PDF, CSV y Excel).
-   La ven los roles de lectura (responsable, calidad, coordinadora y superadmin).
+   La ven los roles de lectura (responsable, calidad, coordinadora, director, decanato, subdecanato y superadmin).
    Todo se genera en el navegador con datos que la base de datos ya filtró por permisos. */
 import { sb } from "./cliente.js";
 import { iniciarPagina } from "./comun.js";

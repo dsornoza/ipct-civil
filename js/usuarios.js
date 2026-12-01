@@ -6,17 +6,20 @@ import { mensajeError } from "./catalogo.js";
 
 export const ETIQUETAS_ROL = {
     docente: "Docente", responsable_ipct: "Responsable del IPCT", calidad: "Calidad",
-    coordinadora: "Coordinadora", director_investigacion: "Director de Investigación", superadmin: "Administrador",
+    coordinadora: "Coordinadora", director_investigacion: "Director de Investigación",
+    decanato: "Decanato", subdecanato: "Subdecanato", superadmin: "Administrador",
 };
-const ROLES_DE_LA_RESPONSABLE = ["docente", "calidad", "coordinadora", "director_investigacion"];
+const ROLES_DE_LA_RESPONSABLE = ["docente", "calidad", "coordinadora", "director_investigacion", "decanato", "subdecanato"];
 
 // Qué puede hacer cada rol (se muestra junto al selector de roles).
 export const DESCRIPCION_ROLES = {
     docente: "Registra sus propias evidencias, ve su puntaje, el ranking y descarga su reporte. Es la única persona que puede cargar sus evidencias (si es evaluada).",
-    responsable_ipct: "Valida, observa o rechaza las evidencias, completa los datos de la matriz de investigación, habilita años y administra participantes y personas (docentes, calidad, coordinadora y director). No valida sus propias evidencias.",
+    responsable_ipct: "Valida, observa o rechaza las evidencias, completa los datos de la matriz de investigación, habilita años y administra participantes y personas (docentes, calidad, coordinadora, director, decanato y subdecanato). No valida sus propias evidencias.",
     calidad: "Solo lectura: ve todas las evidencias, archivos, ranking e informes, y puede descargar informes y la copia ZIP de un año. No carga ni modifica nada.",
     coordinadora: "Solo lectura, con el mismo acceso que Calidad. Identifica a la coordinadora de la Carrera.",
     director_investigacion: "Solo lectura, con el mismo acceso que Calidad. Identifica al Director de Investigación; conviene fijarle «acceso hasta» si la revisión es temporal.",
+    decanato: "Solo lectura, con el mismo acceso que la coordinadora (incluye la copia ZIP de un año, con cédulas). Identifica al Decano o Decana de la Facultad.",
+    subdecanato: "Solo lectura, con el mismo acceso que la coordinadora (incluye la copia ZIP de un año, con cédulas). Identifica al Subdecano o Subdecana de la Facultad.",
     superadmin: "Todo lo de la responsable, y además crea responsables y administradores, descarga el respaldo completo y archiva años para liberar espacio.",
 };
 
