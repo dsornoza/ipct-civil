@@ -1,6 +1,6 @@
 /* Página «Mis evidencias»: menú de tipos, formulario dinámico con PDF y lista propia. */
 import { sb } from "./cliente.js";
-import { el, aviso, fechaCorta } from "./ui.js";
+import { el, aviso, fechaCorta, fechaHora } from "./ui.js";
 import { etiquetaCorta, construirMenuTipos, construirArchivos, filaCoautor, construirAutoria, construirCampos, leerFormulario } from "./formulario.js";
 import { iniciarPagina } from "./comun.js";
 import { ESTADOS, puedeCargar, resumenEvidencia, mensajeError, agruparCoautorias, textoPeriodo }
@@ -9,7 +9,7 @@ import { cargarEvolucion, cargarDetalle, cargarNiveles, cargarFuente, agruparDet
     from "./puntaje.js";
 import { generarReporteDocente } from "./pdf.js";
 import { cargarCatalogo, listarMias, crearEvidencia, actualizarEvidencia, eliminarEvidencia, urlFirmada,
-         buscarDocentes, cargarCoautorias, aniosVisibles }
+         buscarDocentes, cargarCoautorias, aniosVisibles, historialDe }
     from "./evidencias.js";
 
 const CFG = window.IPCT_CONFIG;
@@ -129,7 +129,31 @@ function filaEvidencia(e) {
         filas.push(el("tr", { class: "comentario" },
             el("td", { colspan: "5" }, el("strong", {}, "Comentario de la validación: "), e.comentario)));
     }
+    filas.push(filaHistorial(e));
     return filas;
+}
+
+// Historial de la evidencia (cambios de estado y correcciones de la Comisión), que se carga al abrirlo.
+function filaHistorial(e) {
+    const lista = el("ul", { class: "historial" }, el("li", {}, "Cargando…"));
+    const detalles = el("details", {}, el("summary", {}, "Historial de la evidencia"), lista);
+    let cargado = false;
+    detalles.addEventListener("toggle", async () => {
+        if (!detalles.open || cargado) return;
+        cargado = true;
+        try {
+            const hist = await historialDe(sb, e.id);
+            lista.replaceChildren(...hist.map(h => el("li", {},
+                `${fechaHora(h.fecha)} · ${h.actor_id === perfil.id ? "Usted" : "Comisión o sistema"} · `,
+                h.estado_anterior && h.estado_anterior !== h.estado_nuevo ? `${ESTADOS[h.estado_anterior] || h.estado_anterior} → ` : "",
+                ESTADOS[h.estado_nuevo] || h.estado_nuevo,
+                h.comentario ? ` · ${h.comentario}` : "")));
+        } catch (err) {
+            cargado = false;
+            lista.replaceChildren(el("li", {}, "No se pudo cargar el historial. " + mensajeError(err)));
+        }
+    });
+    return el("tr", { class: "comentario" }, el("td", { colspan: "5" }, detalles));
 }
 
 // Agrega a la evidencia la lista de coautores guardados (para editarla en el formulario).

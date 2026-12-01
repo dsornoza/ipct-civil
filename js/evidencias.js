@@ -258,6 +258,13 @@ export async function listarPorAnio(sb, anio) {
     return conArchivosDelTitular(sb, data.map(armar));
 }
 
+// La responsable o el administrador corrigen los datos de una evidencia pendiente u observada.
+// La base de datos registra cada cambio en el historial.
+export async function corregirEvidencia(sb, evidenciaId, datos, motivo) {
+    const { error } = await sb.rpc("corregir_evidencia", { p_evidencia: evidenciaId, p_datos: datos, p_motivo: (motivo || "").trim() || null });
+    lanzar(error);
+}
+
 export async function historialDe(sb, evidenciaId) {
     const { data, error } = await sb.from("historial").select("*").eq("evidencia_id", evidenciaId).order("fecha", { ascending: true });
     lanzar(error);

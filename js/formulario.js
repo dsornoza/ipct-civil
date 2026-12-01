@@ -2,7 +2,7 @@
    Lo comparten «Mis evidencias» (el docente) y «Registrar para un docente» (la Comisión): ambas
    páginas usan los mismos elementos (#campos, #bloque-archivos, #bloque-autoria, #lista-coautores…). */
 import { el, aviso, campoFormulario } from "./ui.js";
-import { agruparCatalogo, normalizarDatos, validarArchivo, archivosDe, archivosFaltantes, camposVisibles } from "./catalogo.js";
+import { agruparCatalogo, normalizarDatos, validarArchivo, archivosDe, archivosFaltantes, camposVisibles, DOI_VALIDO } from "./catalogo.js";
 
 const $ = id => document.getElementById(id);
 
@@ -111,6 +111,10 @@ export async function leerFormulario(tipo, { editando = null, docentes = [], max
     const datos = normalizarDatos(leerValores(tipo));
     for (const c of camposVisibles(tipo.esquema.campos, datos)) {
         if (c.requerido && !datos[c.nombre]) { aviso("mensaje-form", `Falta el campo obligatorio: ${c.etiqueta}.`); return null; }
+    }
+    if (datos.doi && !DOI_VALIDO.test(datos.doi)) {
+        aviso("mensaje-form", "El DOI no tiene el formato correcto. Ejemplo: 10.1016/j.conbuildmat.2026.130001 (solo el código, sin https://doi.org/).");
+        return null;
     }
     // Un archivo por función: obligatorios y formato.
     const archivos = {};

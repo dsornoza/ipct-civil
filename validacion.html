@@ -72,6 +72,22 @@
                 <p id="detalle-meta" style="font-size:14px"></p>
                 <h3 style="font-size:16px">Datos registrados</h3>
                 <dl id="detalle-datos" class="lista-datos"></dl>
+                <div id="bloque-correccion" hidden>
+                    <p><button id="btn-corregir" class="boton boton-secundario boton-chico" type="button">Corregir datos del docente</button></p>
+                    <div id="panel-correccion" hidden>
+                        <p class="nota">Corrija enlaces, DOI u otros datos sin devolver la evidencia al docente. Cada cambio queda en el historial y el docente lo ve. Si el PDF está mal, no se corrige aquí: use «Observar» para devolverlo.</p>
+                        <div id="corr-campos" class="rejilla rejilla-2"></div>
+                        <div style="margin-top:var(--space-3)">
+                            <label class="etiqueta-campo" for="corr-motivo">Motivo de la corrección (opcional)</label>
+                            <textarea id="corr-motivo" class="campo" rows="2"></textarea>
+                        </div>
+                        <div class="fila-botones" style="margin-top:var(--space-3)">
+                            <button id="btn-corr-guardar" class="boton boton-primario" type="button">Guardar correcciones</button>
+                            <button id="btn-corr-cancelar" class="boton boton-secundario" type="button">Cancelar</button>
+                        </div>
+                    </div>
+                    <p id="mensaje-correccion" role="alert" hidden></p>
+                </div>
                 <div id="detalle-avisos"></div>
                 <div id="bloque-grupo" hidden></div>
                 <h3 style="font-size:16px">Archivos</h3>
