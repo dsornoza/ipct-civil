@@ -11,6 +11,8 @@ export const ROLES = {
     calidad: "Calidad",
     coordinadora: "Coordinadora",
     director_investigacion: "Director de Investigación",
+    decanato: "Decanato",
+    subdecanato: "Subdecanato",
     superadmin: "Administrador",
 };
 
