@@ -1,7 +1,7 @@
 /* Pruebas de js/aval.js. Ejecutar: node --test supabase/pruebas/js */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { obraDe, llevaAval, firmantesPropuestos, leerMiembros, datosAval, miembrosDelPeriodo, periodoDe, etiquetaPeriodo, claveMiembros, textoAval, fraseFecha, nombreArchivoAval } from "../../../js/aval.js";
+import { obraDe, llevaAval, firmantesPropuestos, datosAval, periodoDe, etiquetaPeriodo, textoAval, fraseFecha, nombreArchivoAval } from "../../../js/aval.js";
 
 const USUARIOS = [{ id: "m1", nombre: "Ing. Uno, MSc.", activo: true }, { id: "m2", nombre: "Ing. Dos, MSc.", activo: true },
                   { id: "m3", nombre: "Ing. Tres, MSc.", activo: true }, { id: "m4", nombre: "Ing. Cuatro, MSc.", activo: false }];
@@ -30,11 +30,15 @@ test("quien es autor de la obra no firma y se avisa", () => {
     assert.deepEqual(r.excluidos.map(u => u.id), ["m2"]);
 });
 
-test("miembros guardados: JSON inválido o con otros tipos no rompe", () => {
-    assert.deepEqual(leerMiembros('["a","b"]'), ["a", "b"]);
-    assert.deepEqual(leerMiembros("basura"), []);
-    assert.deepEqual(leerMiembros('{"a":1}'), []);
-    assert.deepEqual(leerMiembros(null), []);
+test("firmantes: los miembros con cargo mantienen el cargo y se excluye a los autores", () => {
+    const miembros = [{ usuario_id: "m1", nombre: "Uno", cargo: "responsable" }, { usuario_id: "m2", nombre: "Dos", cargo: "revisor" },
+                      { usuario_id: "m3", nombre: "Tres", cargo: "revisor" }];
+    const r = firmantesPropuestos(miembros, ["m3"], USUARIOS);
+    assert.deepEqual(r.propuestos.map(u => [u.id, u.cargoMiembro]), [["m1", "responsable"], ["m2", "revisor"]]);
+    assert.deepEqual(r.excluidos.map(u => [u.id, u.cargoMiembro]), [["m3", "revisor"]]);
+    // si el responsable es autor de la obra, queda excluido y se sabe cuál era su cargo
+    const r2 = firmantesPropuestos(miembros, ["m1"], USUARIOS);
+    assert.deepEqual(r2.excluidos.map(u => u.cargoMiembro), ["responsable"]);
 });
 
 test("textos del aval", () => {
@@ -70,13 +74,3 @@ test("los períodos académicos son PI (abril–septiembre) y PII (octubre–mar
     assert.equal(etiquetaPeriodo("PII-2026"), "PII-2026 (octubre 2026 – marzo 2027)");
 });
 
-test("los miembros de la Comisión se definen por período y se hereda el anterior", () => {
-    const aj = [{ clave: "comision_miembros_PII-2025", valor: '["a","b"]' }, { clave: "comision_miembros_PII-2026", valor: '["c"]' }, { clave: "comision_miembros", valor: '["viejo"]' }];
-    assert.deepEqual(miembrosDelPeriodo(aj, "PII-2025"), ["a", "b"]);
-    assert.deepEqual(miembrosDelPeriodo(aj, "PI-2026"), ["a", "b"]);   // sin lista propia: la del período anterior
-    assert.deepEqual(miembrosDelPeriodo(aj, "PII-2026"), ["c"]);
-    assert.deepEqual(miembrosDelPeriodo(aj, "PI-2028"), ["c"]);
-    assert.deepEqual(miembrosDelPeriodo(aj, "PI-2025"), ["viejo"]);    // antes de la primera lista: la general antigua
-    assert.deepEqual(miembrosDelPeriodo([], "PI-2026"), []);
-    assert.equal(claveMiembros("PI-2026"), "comision_miembros_PI-2026");
-});

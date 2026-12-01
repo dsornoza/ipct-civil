@@ -76,3 +76,45 @@ export function descargarBlob(nombre, blob) {
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
+
+/* Convierte las secciones de una página (section.seccion con un h2) en bloques que se contraen y expanden.
+   Recuerda en este navegador cuáles dejó abiertas. cerradas: ids de las secciones que empiezan contraídas.
+   Una sección con data-fijo no se toca. Con #id en la dirección, esa sección se abre. */
+export function hacerPlegables(contenedor, { pagina, cerradas = [] } = {}) {
+    const hash = (window.location.hash || "").slice(1);
+    const secciones = [...contenedor.querySelectorAll("section.seccion:not([data-fijo])")];
+    for (const sec of secciones) {
+        const h2 = sec.querySelector("h2");
+        if (!h2) continue;
+        const id = sec.id || h2.id;
+        const clave = `plegable:${pagina}:${id}`;
+        let abierta = !cerradas.includes(id);
+        try { const g = localStorage.getItem(clave); if (g !== null) abierta = g === "1"; } catch { /* sin almacenamiento */ }
+        if (id === hash) abierta = true;
+        const resumen = el("summary", {}, h2, el("span", { class: "resumen" }));
+        const cuerpo = el("div", { class: "plegable-cuerpo" }, ...sec.childNodes);
+        const det = el("details", { class: "plegable" }, resumen, cuerpo);
+        det.open = abierta;
+        det.addEventListener("toggle", () => { try { localStorage.setItem(clave, det.open ? "1" : "0"); } catch { /* sin almacenamiento */ } });
+        sec.append(det);
+        sec.dataset.plegable = id;
+    }
+    // Índice para saltar a cada sección (la abre y baja hasta ella).
+    const indice = el("ul", { class: "indice", "aria-label": "Secciones de la página" });
+    for (const sec of secciones.filter(x => x.dataset.plegable)) {
+        const h2 = sec.querySelector("h2");
+        indice.append(el("li", {}, el("a", { href: "#" + sec.dataset.plegable, onclick: ev => {
+            ev.preventDefault();
+            sec.querySelector("details").open = true;
+            sec.scrollIntoView({ behavior: "smooth", block: "start" });
+        } }, h2.textContent)));
+    }
+    contenedor.prepend(indice);
+}
+
+// Texto breve junto al título de una sección plegable (por ejemplo, cuántas personas hay).
+export function resumenDeSeccion(id, texto) {
+    const sec = document.querySelector(`[data-plegable="${id}"]`);
+    const r = sec && sec.querySelector("summary .resumen");
+    if (r) r.textContent = texto ? "· " + texto : "";
+}

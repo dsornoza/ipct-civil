@@ -139,3 +139,19 @@ tr.fila-propia td { background: #e3efe7 !important; font-weight: 700; }
 .ayuda-texto dt { font-weight: 700; margin-top: 6px; color: var(--heading); }
 .ayuda-texto dd { margin: 0; }
 .ayuda:hover .ayuda-texto, .ayuda:focus-within .ayuda-texto, .ayuda-texto.visible { display: block; }
+
+/* Secciones que se pueden contraer y expandir (Gestión). */
+.plegable > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.plegable > summary::-webkit-details-marker { display: none; }
+.plegable > summary::before { content: "▸"; color: var(--primary); font-size: 20px; line-height: 24px; transition: transform .15s; }
+.plegable[open] > summary::before { transform: rotate(90deg); }
+.plegable > summary h2 { margin: 0; }
+.plegable > summary .resumen { font-size: 14px; color: var(--muted); font-weight: 400; }
+.plegable-cuerpo { margin-top: var(--space-3); }
+.indice { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin: 0 0 var(--space-4); padding: 0; list-style: none; font-size: 14px; }
+
+/* Editor de los miembros de la Comisión. */
+.lista-miembros { display: grid; gap: 0; margin: var(--space-2) 0; max-height: 360px; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-md); }
+.fila-miembro { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); padding: 6px var(--space-3); border-bottom: 1px solid var(--gray-100); }
+.fila-miembro label { display: flex; gap: var(--space-2); align-items: center; font-size: 15px; }
+.fila-miembro .campo { width: 240px; max-width: 50%; }
