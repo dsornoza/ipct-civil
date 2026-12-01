@@ -51,11 +51,16 @@ export function resumenEvidencia(datos, esquema) {
     return "(sin descripción)";
 }
 
+// DOI sin «doi:» ni la dirección https://doi.org/ (igual que la base de datos).
+export const normalizarDoi = texto => String(texto || "").trim().replace(/^(doi:\s*|https?:\/\/(dx\.)?doi\.org\/)/i, "").trim();
+export const DOI_VALIDO = /^10\.[0-9]+(\.[0-9]+)*\/\S+$/;
+
 // Recorta los textos y descarta los campos vacíos antes de guardar.
 export function normalizarDatos(valores) {
     const datos = {};
     for (const [k, v] of Object.entries(valores)) {
-        const t = typeof v === "string" ? v.trim() : v;
+        let t = typeof v === "string" ? v.trim() : v;
+        if (k === "doi" && typeof t === "string") t = normalizarDoi(t);
         if (t !== "" && t !== null && t !== undefined) datos[k] = t;
     }
     return datos;

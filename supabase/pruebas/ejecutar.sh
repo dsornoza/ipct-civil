@@ -18,3 +18,4 @@ echo "Segunda ejecución (idempotencia)"
 for m in "$AQUI"/../migrations/*.sql; do run "$m"; done
 run "$AQUI/10_prueba_ipct.sql"
 run "$AQUI/20_prueba_etapa5b.sql"
+run "$AQUI/30_prueba_paquete1.sql"

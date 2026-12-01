@@ -5,11 +5,11 @@ import { sb } from "./cliente.js";
 import { iniciarPagina } from "./comun.js";
 import { el, aviso, llenarAnios, fechaCorta, fechaHora, campoFormulario } from "./ui.js";
 import { ESTADOS, ROLES_LECTURA, ROLES_VALIDA, resumenEvidencia, enlaceDe, mensajeError, archivosDe, camposVisibles,
-         tiposReclasificables, agruparCoautorias, textoPeriodo, validarAdjunto }
+         tiposReclasificables, agruparCoautorias, textoPeriodo, validarAdjunto, normalizarDatos, DOI_VALIDO }
     from "./catalogo.js";
 import { llevaAval, firmantesPropuestos, miembrosDelPeriodo, periodoDe, etiquetaPeriodo, claveMiembros, datosAval, generarAval, CARGO_REVISOR, CARGO_RESPONSABLE } from "./aval.js";
 import { cargarUsuarios, listarPorAnio, historialDe, evidenciasConMismaHuella, resolverEvidencia, cargarAnioInicio, urlFirmada,
-         cargarCatalogo, cargarCoautorias, subirAdjunto, quitarAdjunto, estadoPeriodo, fijarPeriodo }
+         cargarCatalogo, cargarCoautorias, subirAdjunto, quitarAdjunto, estadoPeriodo, fijarPeriodo, corregirEvidencia }
     from "./evidencias.js";
 
 const CFG = window.IPCT_CONFIG;
@@ -198,6 +198,95 @@ const puedeAdjuntar = e => !motivoNoDecide(e) && e.estado !== "validada";
 const soloBorrador = e => puedeValidar && e.registrada_por === perfil.id && e.docente_id !== perfil.id && e.estado === "pendiente" && !e.titular_id;
 const puedeEditarDatos = e => puedeAdjuntar(e) || soloBorrador(e);
 
+// ---------- corregir datos del docente (pendiente u observada) ----------
+const puedeCorregir = e => puedeAdjuntar(e) && (e.estado === "pendiente" || e.estado === "observada");
+const CAMPO_EXCEPCION_DOI = { nombre: "doi_excepcion", etiqueta: "Motivo si la revista no asigna DOI (solo la Comisión)", tipo: "texto",
+    ayuda: "Déjelo vacío si el artículo tiene DOI. Con un motivo escrito aquí se admite el artículo sin DOI." };
+
+function pintarCorreccion(e) {
+    $("bloque-correccion").hidden = !puedeCorregir(e);
+    $("panel-correccion").hidden = true;
+    $("btn-corregir").hidden = false;
+    $("corr-campos").replaceChildren();
+    $("corr-motivo").value = "";
+    aviso("mensaje-correccion", "");
+}
+
+const camposDeCorreccion = e => {
+    const tipo = tiposPorId[e.tipo_id] || e.tipo;
+    const campos = (tipo && tipo.esquema && tipo.esquema.campos) || [];
+    return campos.some(c => c.nombre === "doi" && c.requerido) ? [...campos, CAMPO_EXCEPCION_DOI] : campos;
+};
+
+function valoresDeCorreccion(campos) {
+    return Object.fromEntries(campos.map(c => [c.nombre, ($("corr-" + c.nombre) || {}).value || ""]));
+}
+
+function abrirCorreccion() {
+    const e = seleccionada;
+    if (!e) return;
+    const campos = camposDeCorreccion(e);
+    const cajas = campos.map(c => {
+        const caja = campoFormulario(c, e.datos[c.nombre], "corr-");
+        caja.dataset.campo = c.nombre;
+        return caja;
+    });
+    $("corr-campos").replaceChildren(...cajas);
+    const actualizar = () => {
+        const visibles = new Set(camposVisibles(campos, valoresDeCorreccion(campos)).map(c => c.nombre));
+        cajas.forEach(caja => { caja.hidden = !visibles.has(caja.dataset.campo); });
+    };
+    $("corr-campos").onchange = actualizar;
+    actualizar();
+    $("panel-correccion").hidden = false;
+    $("btn-corregir").hidden = true;
+    aviso("mensaje-correccion", "");
+}
+
+function cerrarCorreccion() {
+    $("panel-correccion").hidden = true;
+    $("btn-corregir").hidden = false;
+}
+
+async function guardarCorreccion() {
+    const e = seleccionada;
+    if (!e) return;
+    const campos = camposDeCorreccion(e);
+    const valores = valoresDeCorreccion(campos);
+    const visibles = Object.fromEntries(camposVisibles(campos, valores).map(c => [c.nombre, valores[c.nombre]]));
+    // Lo que no es un campo del formulario (datos antiguos) se conserva tal cual.
+    const ajenos = Object.fromEntries(Object.entries(e.datos).filter(([k]) => !campos.some(c => c.nombre === k)));
+    const datos = { ...ajenos, ...normalizarDatos(visibles) };
+    const sinDoiPorExcepcion = Boolean(datos.doi_excepcion);
+    for (const c of camposVisibles(campos, datos)) {
+        if (c.requerido && !datos[c.nombre] && !(c.nombre === "doi" && sinDoiPorExcepcion)) {
+            return aviso("mensaje-correccion", `Falta el campo obligatorio: ${c.etiqueta}.`);
+        }
+    }
+    if (datos.doi && !DOI_VALIDO.test(datos.doi)) {
+        return aviso("mensaje-correccion", "El DOI no tiene el formato correcto. Ejemplo: 10.1016/j.conbuildmat.2026.130001 (solo el código, sin https://doi.org/).");
+    }
+    const botones = [$("btn-corr-guardar"), $("btn-corr-cancelar")];
+    botones.forEach(b => (b.disabled = true));
+    aviso("mensaje-correccion", "Guardando…", "ok");
+    try {
+        await corregirEvidencia(sb, e.id, datos, $("corr-motivo").value);
+        await recargar();
+        const actual = seleccionada;
+        if (actual) {
+            pintarDatos(actual);
+            cerrarCorreccion();
+            $("corr-motivo").value = "";
+            await pintarAvisosYHistorial(actual);
+        }
+        aviso("mensaje-correccion", "Correcciones guardadas. Quedaron registradas en el historial.", "ok");
+    } catch (err) {
+        aviso("mensaje-correccion", mensajeError(err));
+    } finally {
+        botones.forEach(b => (b.disabled = false));
+    }
+}
+
 function pintarGrupo(e) {
     const caja = $("bloque-grupo");
     const g = grupos[e.titular_id || e.id] || [];
@@ -337,6 +426,7 @@ async function abrirDetalle(e) {
         el("span", { class: "estado estado-" + e.estado }, ESTADOS[e.estado]),
         e.comentario ? ` · Comentario actual: ${e.comentario}` : "");
     pintarDatos(e);
+    pintarCorreccion(e);
     pintarGrupo(e);
     pintarDecision(e);
     pintarValidador(e);
@@ -612,6 +702,9 @@ async function iniciar() {
     $("f-estado").addEventListener("change", pintarLista);
     $("f-docente").addEventListener("change", pintarLista);
     $("btn-cerrar-detalle").addEventListener("click", cerrarDetalle);
+    $("btn-corregir").addEventListener("click", abrirCorreccion);
+    $("btn-corr-guardar").addEventListener("click", guardarCorreccion);
+    $("btn-corr-cancelar").addEventListener("click", cerrarCorreccion);
     $("form-decision").addEventListener("submit", ev => ev.preventDefault());
     $("sel-reclasificar").addEventListener("change", cambioDeTipo);
     $("btn-periodo").addEventListener("click", alternarPeriodo);

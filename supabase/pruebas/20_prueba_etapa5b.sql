@@ -626,9 +626,9 @@ do $$ begin
      values (public.mi_usuario_id(),'q3',2026,'{"titulo":"Con proyecto sin nombre","revista":"R","deriva_proyecto":"Sí","tipo_proyecto":"Investigación"}')$q$, '23514');
   -- Si dice que no, no se pide nada más
   insert into public.evidencias (docente_id, tipo_id, anio, datos)
-    values (public.mi_usuario_id(), 'q3', 2026, '{"titulo":"Sin proyecto","revista":"R","deriva_proyecto":"No"}');
+    values (public.mi_usuario_id(), 'q3', 2026, '{"titulo":"Sin proyecto","revista":"R","doi":"10.8888/sp.1","deriva_proyecto":"No"}');
   insert into public.evidencias (docente_id, tipo_id, anio, datos)
-    values (public.mi_usuario_id(), 'q3', 2026, '{"titulo":"Con proyecto","revista":"R","deriva_proyecto":"Sí","tipo_proyecto":"Vinculación","proyecto_titulo":"Agua segura"}');
+    values (public.mi_usuario_id(), 'q3', 2026, '{"titulo":"Con proyecto","revista":"R","doi":"10.8888/cp.1","deriva_proyecto":"Sí","tipo_proyecto":"Vinculación","proyecto_titulo":"Agua segura"}');
   -- El libro de investigación ya no pide el aval al docente
   assert not exists (select 1 from public.tipos_evidencia t, jsonb_array_elements(t.esquema -> 'archivos') a
                       where t.id in ('lib_inv','capitulo') and a ->> 'rol' = 'aval'), 'sin aval del docente';
