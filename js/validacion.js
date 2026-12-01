@@ -8,8 +8,10 @@ import { ESTADOS, ROLES_LECTURA, ROLES_VALIDA, resumenEvidencia, enlaceDe, mensa
          tiposReclasificables, agruparCoautorias, textoPeriodo, validarAdjunto, normalizarDatos, DOI_VALIDO }
     from "./catalogo.js";
 import { llevaAval, firmantesPropuestos, miembrosDelPeriodo, periodoDe, etiquetaPeriodo, claveMiembros, datosAval, generarAval, CARGO_REVISOR, CARGO_RESPONSABLE } from "./aval.js";
+import { filaCoautor } from "./formulario.js";
 import { cargarUsuarios, listarPorAnio, historialDe, evidenciasConMismaHuella, resolverEvidencia, cargarAnioInicio, urlFirmada,
-         cargarCatalogo, cargarCoautorias, subirAdjunto, quitarAdjunto, estadoPeriodo, fijarPeriodo, corregirEvidencia }
+         cargarCatalogo, cargarCoautorias, subirAdjunto, quitarAdjunto, estadoPeriodo, fijarPeriodo, corregirEvidencia,
+         buscarDocentes, gestionarAutoria }
     from "./evidencias.js";
 
 const CFG = window.IPCT_CONFIG;
@@ -264,7 +266,7 @@ async function guardarCorreccion() {
         }
     }
     if (datos.doi && !DOI_VALIDO.test(datos.doi)) {
-        return aviso("mensaje-correccion", "El DOI no tiene el formato correcto. Ejemplo: 10.1016/j.conbuildmat.2026.130001 (solo el código, sin https://doi.org/).");
+        return aviso("mensaje-correccion", "El DOI no tiene el formato correcto. Ejemplo: https://doi.org/10.1016/j.conbuildmat.2026.130001 o solo el código 10.1016/j.conbuildmat.2026.130001.");
     }
     const botones = [$("btn-corr-guardar"), $("btn-corr-cancelar")];
     botones.forEach(b => (b.disabled = true));
@@ -285,6 +287,94 @@ async function guardarCorreccion() {
     } finally {
         botones.forEach(b => (b.disabled = false));
     }
+}
+
+// ---------- autoría: agregar coautores o corregir posiciones (pendiente u observada) ----------
+let docentesParaCoautor = null;       // docentes evaluados a quienes se puede agregar (se carga la primera vez)
+const puedeGestionarAutoria = e => puedeEditarDatos(e) && !e.titular_id && (e.estado === "pendiente" || e.estado === "observada")
+    && Boolean(tiposPorId[e.tipo_id] && tiposPorId[e.tipo_id].esquema && tiposPorId[e.tipo_id].esquema.coautores);
+const coautoresActuales = e => (grupos[e.id] || []).filter(m => !m.es_titular)
+    .map(m => ({ docente_id: m.docente_id, nombre: m.nombre, posicion: m.posicion, participacion: m.participacion }));
+
+function pintarAutoriaComision(e) {
+    $("bloque-autoria-comision").hidden = !puedeGestionarAutoria(e);
+    $("panel-autoria").hidden = true;
+    $("btn-autoria").hidden = false;
+    $("aut2-lista").replaceChildren();
+    aviso("mensaje-autoria", "");
+}
+
+async function abrirAutoria() {
+    const e = seleccionada;
+    if (!e) return;
+    aviso("mensaje-autoria", "Cargando…", "ok");
+    try {
+        if (!docentesParaCoautor) docentesParaCoautor = await buscarDocentes(sb);
+    } catch (err) {
+        return aviso("mensaje-autoria", "No se pudo cargar la lista de docentes. " + mensajeError(err));
+    }
+    if (!seleccionada || seleccionada.id !== e.id) return;
+    const actuales = coautoresActuales(e);
+    // Un coautor actual que no esté en la lista (p. ej. una cuenta desactivada) también se muestra.
+    const docentes = [...docentesParaCoautor, ...actuales.filter(c => !docentesParaCoautor.some(d => d.id === c.docente_id)).map(c => ({ id: c.docente_id, nombre: c.nombre }))]
+        .filter(d => d.id !== e.docente_id);
+    $("aut2-titular").textContent = nombres[e.docente_id] || "(desconocido)";
+    $("aut2-posicion").value = (e.autoria && e.autoria.posicion) || "";
+    $("aut2-participacion").value = (e.autoria && e.autoria.participacion) || "Autor";
+    $("aut2-lista").replaceChildren(...actuales.map(c => filaCoautor(docentes, c)));
+    $("btn-aut2-agregar").onclick = () => $("aut2-lista").append(filaCoautor(docentes));
+    $("panel-autoria").hidden = false;
+    $("btn-autoria").hidden = true;
+    aviso("mensaje-autoria", "");
+}
+
+function cerrarAutoria() {
+    $("panel-autoria").hidden = true;
+    $("btn-autoria").hidden = false;
+}
+
+function leerAutoria() {
+    const posicion = parseInt($("aut2-posicion").value, 10);
+    if (!posicion || posicion < 1 || posicion > 99) { aviso("mensaje-autoria", "Indique la posición del autor titular (de 1 a 99)."); return null; }
+    const lista = [];
+    for (const fila of document.querySelectorAll("#aut2-lista .fila-coautor")) {
+        const [sel, pos, par] = fila.querySelectorAll("select, input");
+        if (!sel.value) continue;
+        const nombre = sel.options[sel.selectedIndex].textContent;
+        if (lista.some(c => c.docente_id === sel.value)) { aviso("mensaje-autoria", `${nombre} está repetido en la lista.`); return null; }
+        const p = parseInt(pos.value, 10);
+        if (!p || p < 1 || p > 99) { aviso("mensaje-autoria", `Indique la posición de ${nombre} (de 1 a 99).`); return null; }
+        lista.push({ docente_id: sel.value, nombre, posicion: p, participacion: par.value });
+    }
+    return { autoria: { posicion, participacion: $("aut2-participacion").value }, coautores: lista };
+}
+
+async function guardarAutoria() {
+    const e = seleccionada;
+    if (!e) return;
+    const nueva = leerAutoria();
+    if (!nueva) return;
+    const botones = [$("btn-aut2-guardar"), $("btn-aut2-cancelar"), $("btn-aut2-agregar")];
+    botones.forEach(b => (b.disabled = true));
+    aviso("mensaje-autoria", "Guardando…", "ok");
+    let error = null;
+    try {
+        await gestionarAutoria(sb, { id: e.id, docente_id: e.docente_id, autoria: e.autoria, coautores: coautoresActuales(e) }, nueva);
+    } catch (err) {
+        error = err;
+    }
+    try {
+        await recargar();           // trae la autoría y las coautorías al día, haya o no un error
+        const actual = seleccionada;
+        if (actual) {
+            pintarGrupo(actual);
+            pintarAutoriaComision(actual);
+            await pintarAvisosYHistorial(actual);
+        }
+    } catch { /* la lista ya muestra su propio aviso */ }
+    if (error) aviso("mensaje-autoria", mensajeError(error));
+    else aviso("mensaje-autoria", "Autoría guardada. Quedó registrada en el historial.", "ok");
+    botones.forEach(b => (b.disabled = false));
 }
 
 function pintarGrupo(e) {
@@ -428,6 +518,7 @@ async function abrirDetalle(e) {
     pintarDatos(e);
     pintarCorreccion(e);
     pintarGrupo(e);
+    pintarAutoriaComision(e);
     pintarDecision(e);
     pintarValidador(e);
     pintarAval(e);
@@ -702,6 +793,9 @@ async function iniciar() {
     $("f-estado").addEventListener("change", pintarLista);
     $("f-docente").addEventListener("change", pintarLista);
     $("btn-cerrar-detalle").addEventListener("click", cerrarDetalle);
+    $("btn-autoria").addEventListener("click", abrirAutoria);
+    $("btn-aut2-guardar").addEventListener("click", guardarAutoria);
+    $("btn-aut2-cancelar").addEventListener("click", cerrarAutoria);
     $("btn-corregir").addEventListener("click", abrirCorreccion);
     $("btn-corr-guardar").addEventListener("click", guardarCorreccion);
     $("btn-corr-cancelar").addEventListener("click", cerrarCorreccion);

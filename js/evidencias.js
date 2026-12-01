@@ -182,6 +182,19 @@ function errorDeCoautores(fallos) {
     return e;
 }
 
+// La Comisión agrega, quita o corrige coautores y la posición del autor titular (evidencia pendiente u observada).
+// `evidencia.coautores` es la lista actual; `nuevos` la deseada; `autoria` la del autor titular.
+export async function gestionarAutoria(sb, evidencia, { autoria, coautores }) {
+    const fallos = await sincronizarCoautores(sb, evidencia.id, evidencia.coautores || [], coautores);
+    const actual = evidencia.autoria || {};
+    if (autoria && (Number(actual.posicion) !== Number(autoria.posicion) || actual.participacion !== autoria.participacion)) {
+        const { error } = await sb.rpc("actualizar_autoria", { p_evidencia: evidencia.id, p_docente: evidencia.docente_id,
+            p_posicion: Number(autoria.posicion) || 1, p_participacion: autoria.participacion || "Autor" });
+        if (error) fallos.push({ docente_id: evidencia.docente_id, error });
+    }
+    if (fallos.length) throw errorDeCoautores(fallos);
+}
+
 // Corrige una evidencia (pendiente, observada o rechazada). El trigger de la
 // base de datos la devuelve a «pendiente». Los archivos nuevos reemplazan al de su misma función.
 // `coautores` (opcional) es la lista deseada; `evidencia.coautores` la actual.

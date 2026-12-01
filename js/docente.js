@@ -103,7 +103,10 @@ function filaEvidencia(e) {
     }
     const detalle = el("div", {}, resumenEvidencia(e.datos, e.tipo && e.tipo.esquema));
     if (e.registrada_por && !coautoria) detalle.append(el("div", { class: "nota" }, "Registrada por la Comisión de Investigación a su nombre."));
-    if (coautoria && titular) detalle.append(el("div", { class: "nota" }, `Coautoría registrada por ${titular.nombre}. Su posición: ${(e.autoria && e.autoria.posicion) || "—"}.`));
+    if (coautoria && titular) {
+        const quien = e.registrada_por ? "la Comisión de Investigación" : titular.nombre;
+        detalle.append(el("div", { class: "nota" }, `Coautoría agregada por ${quien}. Titular: ${titular.nombre}. Su posición: ${(e.autoria && e.autoria.posicion) || "—"}.`));
+    }
     else if (miGrupo.length > 1) {
         const otros = miGrupo.filter(m => !m.es_titular).map(m => `${m.nombre} (${m.posicion || "—"})`).join(", ");
         detalle.append(el("div", { class: "nota" }, `Coautores: ${otros}.`));
