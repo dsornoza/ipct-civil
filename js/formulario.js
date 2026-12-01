@@ -113,7 +113,7 @@ export async function leerFormulario(tipo, { editando = null, docentes = [], max
         if (c.requerido && !datos[c.nombre]) { aviso("mensaje-form", `Falta el campo obligatorio: ${c.etiqueta}.`); return null; }
     }
     if (datos.doi && !DOI_VALIDO.test(datos.doi)) {
-        aviso("mensaje-form", "El DOI no tiene el formato correcto. Ejemplo: 10.1016/j.conbuildmat.2026.130001 (solo el código, sin https://doi.org/).");
+        aviso("mensaje-form", "El DOI no tiene el formato correcto. Ejemplo: https://doi.org/10.1016/j.conbuildmat.2026.130001 o solo el código 10.1016/j.conbuildmat.2026.130001.");
         return null;
     }
     // Un archivo por función: obligatorios y formato.

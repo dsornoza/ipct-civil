@@ -90,6 +90,25 @@
                 </div>
                 <div id="detalle-avisos"></div>
                 <div id="bloque-grupo" hidden></div>
+                <div id="bloque-autoria-comision" hidden>
+                    <p><button id="btn-autoria" class="boton boton-secundario boton-chico" type="button">Gestionar autores</button></p>
+                    <div id="panel-autoria" hidden>
+                        <p class="nota">Agregue a los coautores que el docente no declaró (docentes evaluados del programa) o corrija posiciones y participaciones. Cada cambio queda en el historial y el coautor ve la evidencia en su cuenta, marcada como agregada por la Comisión. Los autores de otras instituciones no se agregan.</p>
+                        <h4 style="font-size:15px;margin:var(--space-3) 0 var(--space-2)">Autor titular: <span id="aut2-titular"></span></h4>
+                        <div class="rejilla rejilla-2">
+                            <div><label class="etiqueta-campo" for="aut2-posicion">Posición entre los autores</label><input id="aut2-posicion" class="campo" type="number" min="1" max="99"></div>
+                            <div><label class="etiqueta-campo" for="aut2-participacion">Participación</label><select id="aut2-participacion" class="campo"><option>Autor</option><option>Coautor</option></select></div>
+                        </div>
+                        <h4 style="font-size:15px;margin:var(--space-3) 0 var(--space-2)">Coautores</h4>
+                        <div id="aut2-lista"></div>
+                        <p><button id="btn-aut2-agregar" class="boton boton-secundario boton-chico" type="button">Agregar coautor</button></p>
+                        <div class="fila-botones">
+                            <button id="btn-aut2-guardar" class="boton boton-primario" type="button">Guardar autoría</button>
+                            <button id="btn-aut2-cancelar" class="boton boton-secundario" type="button">Cancelar</button>
+                        </div>
+                    </div>
+                    <p id="mensaje-autoria" role="alert" hidden></p>
+                </div>
                 <h3 style="font-size:16px">Archivos</h3>
                 <ul id="lista-archivos" class="lista-archivos"></ul>
                 <p><a id="enlace-pdf" class="boton boton-secundario boton-chico" href="#" target="_blank" rel="noopener noreferrer" hidden>Abrir en una pestaña nueva</a>
