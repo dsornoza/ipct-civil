@@ -4,7 +4,7 @@
 import { sb } from "./cliente.js";
 import { iniciarPagina } from "./comun.js";
 import { el, aviso, llenarAnios, fechaCorta, fechaHora, campoFormulario } from "./ui.js";
-import { ESTADOS, ROLES_LECTURA, ROLES_VALIDA, resumenEvidencia, enlaceDe, mensajeError, archivosDe, camposVisibles,
+import { ESTADOS, ROLES_LECTURA, ROLES_VALIDA, resumenEvidencia, resumenExtra, opcionesDeTipo, coincideTipo, enlaceDe, mensajeError, archivosDe, camposVisibles,
          tiposReclasificables, agruparCoautorias, textoPeriodo, validarAdjunto, normalizarDatos, DOI_VALIDO }
     from "./catalogo.js";
 import { llevaAval, firmantesPropuestos, periodoDe, etiquetaPeriodo, datosAval, generarAval, CARGO_REVISOR, CARGO_RESPONSABLE } from "./aval.js";
@@ -32,10 +32,34 @@ let comisionFilas = [];              // versiones guardadas de los miembros de l
 let firmantesAval = [];              // firmantes elegidos para el aval en pantalla
 
 // ---------- lista ----------
-function filtradas() {
+const porEstadoYDocente = () => {
     const estado = $("f-estado").value, docente = $("f-docente").value;
     return evidencias.filter(e => (!estado || e.estado === estado) && (!docente || e.docente_id === docente));
+};
+
+function filtradas() {
+    const tipo = $("f-tipo").value;
+    return porEstadoYDocente().filter(e => coincideTipo(e, tipo, tiposPorId));
 }
+
+// El filtro por tipo ofrece solo lo que hay con el estado y el docente elegidos, con su cantidad.
+function pintarFiltroTipo() {
+    const sel = $("f-tipo"), elegido = sel.value;
+    const bloques = opcionesDeTipo(porEstadoYDocente(), catalogo);
+    sel.replaceChildren(el("option", { value: "" }, "Todos"), ...bloques.map(b => {
+        const grupo = el("optgroup", { label: b.titulo });
+        if (b.tipos.length > 1) grupo.append(el("option", { value: "b:" + b.bloque }, `Todo este grupo (${b.n})`));
+        grupo.append(...b.tipos.map(t => el("option", { value: "t:" + t.id }, `${t.nombre} (${t.n})`)));
+        return grupo;
+    }));
+    sel.value = elegido;
+    if (sel.value !== elegido) sel.value = "";      // ya no hay evidencias de ese tipo: se muestran todas
+}
+
+const notaExtra = e => {
+    const texto = resumenExtra(e.datos, e.tipo);
+    return texto ? [el("div", { class: "nota" }, texto)] : [];
+};
 
 // Texto breve sobre la coautoría de una evidencia (vacío si no tiene coautores).
 function notaCoautoria(e) {
@@ -55,12 +79,13 @@ function pintarConteos() {
 }
 
 function pintarLista() {
+    pintarFiltroTipo();
     const lista = filtradas();
     $("filas").replaceChildren(...lista.map(e => {
         const tr = el("tr", e.id === (seleccionada && seleccionada.id) ? { class: "fila-activa" } : {},
             el("td", {}, nombres[e.docente_id] || "(desconocido)"),
             el("td", {}, e.tipo ? e.tipo.nombre : e.tipo_id),
-            el("td", {}, resumenEvidencia(e.datos, e.tipo && e.tipo.esquema), ...notaCoautoria(e)),
+            el("td", {}, resumenEvidencia(e.datos, e.tipo && e.tipo.esquema), ...notaExtra(e), ...notaCoautoria(e)),
             el("td", {}, fechaCorta(e.creado_en)),
             el("td", {}, el("span", { class: "estado estado-" + e.estado }, ESTADOS[e.estado])),
             el("td", { class: "acciones" },
@@ -795,6 +820,7 @@ async function iniciar() {
     $("f-anio").addEventListener("change", () => { cerrarDetalle(); recargar(); });
     $("f-estado").addEventListener("change", pintarLista);
     $("f-docente").addEventListener("change", pintarLista);
+    $("f-tipo").addEventListener("change", pintarLista);
     $("btn-cerrar-detalle").addEventListener("click", cerrarDetalle);
     $("btn-autoria").addEventListener("click", abrirAutoria);
     $("btn-aut2-guardar").addEventListener("click", guardarAutoria);

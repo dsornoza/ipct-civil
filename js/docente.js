@@ -3,7 +3,7 @@ import { sb } from "./cliente.js";
 import { el, aviso, fechaCorta, fechaHora } from "./ui.js";
 import { etiquetaCorta, construirMenuTipos, construirArchivos, filaCoautor, construirAutoria, construirCampos, leerFormulario } from "./formulario.js";
 import { iniciarPagina } from "./comun.js";
-import { ESTADOS, puedeCargar, resumenEvidencia, mensajeError, agruparCoautorias, textoPeriodo }
+import { ESTADOS, puedeCargar, resumenEvidencia, resumenExtra, mensajeError, agruparCoautorias, textoPeriodo }
     from "./catalogo.js";
 import { cargarEvolucion, cargarDetalle, cargarNiveles, cargarFuente, agruparDetalle, siguienteNivel, estimulosDe, porcentajeBarra, INDICADORES }
     from "./puntaje.js";
@@ -102,6 +102,8 @@ function filaEvidencia(e) {
         acciones.append(el("button", { class: "boton boton-peligro boton-chico", type: "button", onclick: () => borrar(e, true) }, "No soy coautor"));
     }
     const detalle = el("div", {}, resumenEvidencia(e.datos, e.tipo && e.tipo.esquema));
+    const extra = resumenExtra(e.datos, e.tipo);
+    if (extra) detalle.append(el("div", { class: "nota" }, extra));
     if (e.registrada_por && !coautoria) detalle.append(el("div", { class: "nota" }, "Registrada por la Comisión de Investigación a su nombre."));
     if (coautoria && titular) {
         const quien = e.registrada_por ? "la Comisión de Investigación" : titular.nombre;

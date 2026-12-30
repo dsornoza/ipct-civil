@@ -51,6 +51,42 @@ export function resumenEvidencia(datos, esquema) {
     return "(sin descripción)";
 }
 
+// En estas actividades el primer dato es solo la organización: se agregan los que permiten distinguirlas.
+const CAMPOS_EXTRA = { comite: [["entidad", "Revista: "], ["cargo", ""]], revisor: [["revista", "Revista: "], ["referencia", "Manuscrito: "]], red: [["nombre", ""]] };
+
+// Segunda línea para la lista de evidencias (vacía si el tipo no la necesita).
+export function resumenExtra(datos, tipo) {
+    return (CAMPOS_EXTRA[tipo && tipo.grupo_dedup] || [])
+        .map(([campo, rotulo]) => [String((datos && datos[campo]) || "").trim(), rotulo])
+        .filter(([v]) => v)
+        .map(([v, rotulo]) => rotulo + v)
+        .join(" · ");
+}
+
+/* Opciones del filtro por tipo: solo los bloques y tipos presentes en la lista, en el orden del catálogo
+   y con su número de evidencias. */
+export function opcionesDeTipo(evidencias, catalogo) {
+    const n = {};
+    for (const e of evidencias) n[e.tipo_id] = (n[e.tipo_id] || 0) + 1;
+    const bloques = [];
+    for (const ind of agruparCatalogo(catalogo)) {
+        for (const b of ind.bloques) {
+            const tipos = b.tipos.filter(t => n[t.id]).map(t => ({ id: t.id, nombre: t.nombre, n: n[t.id] }));
+            if (tipos.length) bloques.push({ bloque: b.bloque, titulo: b.titulo, n: tipos.reduce((s, t) => s + t.n, 0), tipos });
+        }
+    }
+    return bloques;
+}
+
+// valor del filtro: "" (todos), "b:<bloque>" o "t:<tipo>".
+export function coincideTipo(evidencia, valor, tiposPorId) {
+    if (!valor) return true;
+    const [clase, id] = [valor.slice(0, 1), valor.slice(2)];
+    if (clase === "t") return evidencia.tipo_id === id;
+    const t = tiposPorId[evidencia.tipo_id];
+    return Boolean(t && t.bloque === id);
+}
+
 // DOI sin «doi:» ni la dirección https://doi.org/ (igual que la base de datos).
 export const normalizarDoi = texto => String(texto || "").trim().replace(/^(doi:\s*|https?:\/\/(dx\.)?doi\.org\/)/i, "").trim();
 export const DOI_VALIDO = /^10\.[0-9]+(\.[0-9]+)*\/\S+$/;

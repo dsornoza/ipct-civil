@@ -5,7 +5,7 @@ import { sb } from "./cliente.js";
 import { iniciarPagina } from "./comun.js";
 import { el, aviso } from "./ui.js";
 import { etiquetaCorta, construirMenuTipos, construirArchivos, filaCoautor, construirAutoria, construirCampos, leerFormulario } from "./formulario.js";
-import { ESTADOS, ROLES_VALIDA, resumenEvidencia, mensajeError, agruparCoautorias } from "./catalogo.js";
+import { ESTADOS, ROLES_VALIDA, resumenEvidencia, resumenExtra, mensajeError, agruparCoautorias } from "./catalogo.js";
 import { cargarCatalogo, listarRegistradasPorMi, registrarPara, actualizarEvidencia, eliminarEvidencia, urlFirmada, cargarCoautorias,
          cargarUsuariosCompleto } from "./evidencias.js";
 import { evaluables, cargarAniosHabilitados, cargarParticipantes } from "./usuarios.js";
@@ -127,6 +127,8 @@ function filaEvidencia(e) {
             el("button", { class: "boton boton-peligro boton-chico", type: "button", onclick: () => borrar(e) }, "Eliminar"));
     }
     const detalle = el("div", {}, resumenEvidencia(e.datos, e.tipo && e.tipo.esquema));
+    const extra = resumenExtra(e.datos, e.tipo);
+    if (extra) detalle.append(el("div", { class: "nota" }, extra));
     if (coautores.length) detalle.append(el("div", { class: "nota" }, `Coautores: ${coautores.map(m => `${m.nombre} (${m.posicion || "—"})`).join(", ")}.`));
     const filas = [el("tr", {},
         el("td", {}, nombreDe(e.docente_id)),
